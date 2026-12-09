@@ -1,10 +1,10 @@
 # Angular 22 Refresher
 
+**Live site: [nickdesjardins.github.io/angular-refresher](https://nickdesjardins.github.io/angular-refresher/)**
+
 A hands-on refresher and feature showcase for modern Angular (v22), for developers coming back from
 older Angular versions. Each lab pairs live demos with "then vs. now" comparisons: the pattern you
 remember, next to the one that replaces it.
-
-<!-- After the first deployment, add the live link here, e.g. **Live demo:** https://<user>.github.io/<repo>/ -->
 
 ## What's inside
 
