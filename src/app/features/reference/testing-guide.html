@@ -1,0 +1,158 @@
+<app-page-header heading="Testing Guide" eyebrow="Reference">
+  <p>
+    How the specs in this project are written and run. If you last tested Angular with Karma, Jasmine
+    and Protractor, three things changed: <code class="code-inline">ng test</code> runs Vitest, specs
+    need no zone.js, and tests wait for Angular to render instead of calling
+    <code class="code-inline">detectChanges()</code>.
+  </p>
+  <p>
+    Every Angular 22 sample in the pattern catalogue is copied from a spec that passes in this
+    project. For the non-test side of each change, see the
+    <a class="link" routerLink="/then-vs-now">Then → Now cheat sheet</a>.
+  </p>
+</app-page-header>
+
+<app-demo-section
+  heading="Run the tests"
+  sectionId="commands"
+  summary="ng test uses the @angular/build:unit-test builder. It builds the specs with the same pipeline as the app, then runs them with Vitest in Node, with jsdom as the DOM."
+>
+  <app-code-block [code]="snippets.commands" caption="Terminal" language="bash" />
+
+  <app-callout kind="note" heading="Coverage needs a provider package">
+    <p>
+      <code class="code-inline">--coverage</code> relies on a Vitest coverage provider such as
+      <code class="code-inline">&#64;vitest/coverage-v8</code>. This project does not install one: add
+      it as a dev dependency before you use the option.
+    </p>
+  </app-callout>
+
+  <app-then-now
+    heading="Where the test setup went"
+    [thenCode]="snippets.setupThen"
+    [nowCode]="snippets.setupNow"
+    thenCaption="src/test.ts"
+    nowCaption="angular.json, status-badge.spec.ts"
+    thenLabel="Older Angular, Karma + Jasmine"
+    nowLabel="Angular 22, Vitest"
+  >
+    <p>
+      The CLI used to generate a <code class="code-inline">src/test.ts</code> that loaded zone.js's
+      testing patches, initialized TestBed and collected the specs for Karma, which then launched
+      Chrome. The unit-test builder now does all of that: it finds every
+      <code class="code-inline">*.spec.ts</code> file, sets up TestBed, and runs Vitest in Node with
+      jsdom standing in for the browser.
+    </p>
+    <p>
+      Vitest is the default for new projects and Karma is still supported. Vitest can also run specs in
+      real browsers through its browser mode (the <code class="code-inline">--browsers</code> option).
+      Protractor is gone: running <code class="code-inline">ng e2e</code> in a project without an e2e
+      target offers to add Playwright, Cypress, Nightwatch, WebdriverIO or Puppeteer.
+    </p>
+  </app-then-now>
+</app-demo-section>
+
+<app-demo-section
+  heading="Zoneless TestBed: wait instead of detectChanges()"
+  sectionId="zoneless"
+  summary="zone.js is not installed, so fakeAsync(), tick() and waitForAsync() cannot run. Angular schedules rendering itself, and the test waits for it."
+>
+  <p class="max-w-3xl leading-relaxed text-slate-700">
+    With zone.js, everything asynchronous in a test ran inside a zone: <code class="code-inline">fakeAsync()</code>
+    could control every timer, and <code class="code-inline">fixture.whenStable()</code> waited for every
+    pending task. Without it, Angular schedules a render when a signal read by a template changes, an
+    input is set or a template event handler runs. <code class="code-inline">fixture.whenStable()</code>
+    waits for that render and for pending tasks such as HttpClient requests, but not for timers or
+    promises started by other code.
+  </p>
+
+  <div
+    tabindex="0"
+    role="region"
+    class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+    [attr.aria-labelledby]="zonelessCaptionId"
+  >
+    <table class="w-full min-w-3xl border-collapse text-left text-sm">
+      <caption [id]="zonelessCaptionId" class="px-4 pt-4 pb-3 text-left font-semibold text-slate-900">
+        Zone-era testing tools and what replaces them
+      </caption>
+      <thead class="border-y border-slate-200 bg-slate-100 text-slate-900">
+        <tr>
+          <th scope="col" class="px-4 py-3 font-semibold">Then (zone.js)</th>
+          <th scope="col" class="px-4 py-3 font-semibold">Now (zoneless)</th>
+          <th scope="col" class="px-4 py-3 font-semibold">Use it for</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (tool of zonelessTools; track tool.zoneless) {
+          <tr class="border-t border-slate-200 align-top even:bg-slate-50">
+            <th scope="row" class="px-4 py-3 text-left font-normal">
+              <code class="font-mono text-[0.8rem] text-amber-900">{{ tool.zoneEra }}</code>
+            </th>
+            <td class="px-4 py-3">
+              <code class="font-mono text-[0.8rem] text-emerald-900">{{ tool.zoneless }}</code>
+            </td>
+            <td class="px-4 py-3 leading-relaxed text-slate-700">{{ tool.useFor }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <app-callout kind="legacy" heading="fixture.detectChanges() after every change">
+    <p>
+      It still works, but it forces a render that Angular might not have scheduled, so a test can pass
+      for a component that would not update in the app. The Angular documentation recommends letting
+      Angular schedule rendering and awaiting <code class="code-inline">fixture.whenStable()</code>;
+      existing suites can keep their <code class="code-inline">detectChanges()</code> calls. TestBed
+      also throws ExpressionChangedAfterItHasBeenCheckedError when a template value changed without a
+      notification, for example after <code class="code-inline">fixture.componentInstance.label = 'x'</code>.
+    </p>
+  </app-callout>
+
+  <app-callout kind="warning" heading="Fake timers and whenStable() don't mix">
+    <p>
+      <code class="code-inline">vi.useFakeTimers()</code> also freezes the timers Angular uses to
+      schedule rendering. A pending render then does not run on its own, so
+      <code class="code-inline">await fixture.whenStable()</code> waits forever. Render with
+      <code class="code-inline">TestBed.tick()</code> instead, and restore real timers in
+      <code class="code-inline">afterEach()</code>.
+    </p>
+  </app-callout>
+
+  <app-callout kind="tip" heading="TestBed.tick() renders synchronously">
+    <p>
+      It runs pending effects and change detection right away. It replaced
+      <code class="code-inline">TestBed.flushEffects()</code>, which is deprecated.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<app-demo-section heading="Pattern catalogue" sectionId="patterns" [summary]="patternsSummary">
+  @for (pattern of patterns; track pattern.id) {
+    <app-pattern-card [pattern]="pattern" />
+  }
+</app-demo-section>
+
+<app-demo-section
+  heading="Where to find the specs"
+  sectionId="spec-files"
+  summary="Each spec sits next to the file it tests, with the same name plus .spec.ts. ng test runs every *.spec.ts file under src."
+>
+  <ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm">
+    @for (entry of specFiles; track entry.path) {
+      <li class="px-4 py-3">
+        <code class="code-inline wrap-anywhere">{{ entry.path }}</code>
+        <p class="mt-1 text-sm leading-relaxed text-slate-700">{{ entry.covers }}</p>
+      </li>
+    }
+  </ul>
+
+  <app-callout kind="tip" heading="Run just one">
+    <p>
+      Pass a spec, the file it tests, or a folder:
+      <code class="code-inline">ng test --include src/app/core/auth/auth-store.ts</code> runs
+      <code class="code-inline">auth-store.spec.ts</code>.
+    </p>
+  </app-callout>
+</app-demo-section>

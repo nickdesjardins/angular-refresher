@@ -1,0 +1,551 @@
+<app-page-header heading="Signals & State Lab" eyebrow="Lab 1">
+  <p>
+    Older Angular found changes by letting Zone.js re-check every binding after every click, timer and HTTP response,
+    and shared state usually lived in RxJS subjects that components subscribed to by hand. Angular 22 is zoneless
+    and signal-first: state lives in <code class="code-inline">signal()</code>, derived values in
+    <code class="code-inline">computed()</code>, and a template re-renders because it read a signal that changed.
+  </p>
+  <p>
+    Start with the playground: every click is a signal write, and the activity log shows what reacted. The
+    sections after it take each API apart, next to its older Angular equivalent.
+  </p>
+</app-page-header>
+
+<nav aria-label="On this page" class="mb-12 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+  <p class="text-sm font-semibold text-slate-900">On this page</p>
+  <ol class="mt-2 grid grid-cols-1 list-decimal gap-x-8 gap-y-1 pl-5 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-3">
+    @for (section of sections; track section.id) {
+      <li>
+        <a class="link" routerLink="/signals" [fragment]="section.id">{{ section.label }}</a>
+      </li>
+    }
+  </ol>
+</nav>
+
+<!-- 1. Playground -->
+<app-demo-section
+  sectionId="playground"
+  heading="Playground: a cart built from signals"
+  summary="Filter the catalog, add products, change quantities and the delivery destination. Nothing here calls subscribe(): templates read signals, and Angular re-renders the components that read the signals that changed."
+>
+  <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
+    <app-product-catalog />
+    <app-cart-panel />
+  </div>
+
+  <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
+    <app-activity-log-panel
+      heading="Activity: signal writes and effect runs"
+      [sources]="['effect', 'signals']"
+      emptyText="Nothing yet. Add a product: the store logs its signal write (signals), then the effect logs its reaction (effect)."
+    />
+    <div class="panel">
+      <h3 class="text-lg font-semibold text-slate-900">The cart's effect()</h3>
+      <button
+        type="button"
+        class="btn btn-secondary mt-3"
+        [attr.aria-pressed]="loggerOn()"
+        (click)="toggleLogger()"
+      >
+        Logging effect
+        <span
+          aria-hidden="true"
+          class="rounded-full px-2 py-0.5 text-xs font-semibold"
+          [class.bg-emerald-100]="loggerOn()"
+          [class.text-emerald-900]="loggerOn()"
+          [class.bg-slate-200]="!loggerOn()"
+          [class.text-slate-800]="!loggerOn()"
+          >{{ loggerOn() ? 'On' : 'Off' }}</span
+        >
+      </button>
+      <div class="mt-3">
+        @if (loggerOn()) {
+          <app-cart-logger />
+        } @else {
+          <p class="text-sm text-slate-700">
+            <span class="font-semibold text-slate-900">No effect.</span> CartLogger was destroyed, and its effect
+            with it. Cart changes now log only the store's signal writes.
+          </p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <app-callout kind="tip" heading="Where each API lives in the playground">
+    <ul class="list-disc space-y-1 pl-5">
+      <li>
+        <code class="code-inline">signal()</code>: the search text and category (ProductCatalog), the cart lines
+        and the destination (CartStore).
+      </li>
+      <li><code class="code-inline">computed()</code>: the visible products, the category counts, every cart total.</li>
+      <li>
+        <code class="code-inline">input()</code> and <code class="code-inline">output()</code>: ProductCard
+        receives a product and emits <code class="code-inline">addToCart</code>.
+      </li>
+      <li><code class="code-inline">model()</code>: every quantity stepper.</li>
+      <li><code class="code-inline">linkedSignal()</code>: the shipping method in the Delivery box.</li>
+      <li><code class="code-inline">effect()</code>: CartLogger, which writes the "effect" lines of the log.</li>
+    </ul>
+  </app-callout>
+</app-demo-section>
+
+<!-- 2. signal() and computed() -->
+<app-demo-section
+  sectionId="signal-computed"
+  heading="signal() and computed(): state and derived state"
+  summary="A signal is a value that notifies its readers when it changes. computed() derives a read-only value from other signals and caches it until one of them changes."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div class="space-y-3 leading-relaxed text-slate-700">
+      <p>The playground's catalog is two writable signals and a few computeds:</p>
+      <ul class="list-disc space-y-2 pl-5">
+        <li>
+          <strong class="text-slate-900">Read</strong> a signal by calling it:
+          <code class="code-inline">query()</code>. Reading it inside a template, a
+          <code class="code-inline">computed()</code> or an <code class="code-inline">effect()</code> also records
+          a dependency.
+        </li>
+        <li>
+          <strong class="text-slate-900">Write</strong> with <code class="code-inline">set(value)</code> or
+          <code class="code-inline">update(fn)</code>. There is no <code class="code-inline">mutate()</code>:
+          replace arrays and objects instead of editing them. Signals compare values with
+          <code class="code-inline">Object.is</code>, so an array edited in place looks unchanged: computeds and
+          effects that read it are not notified, and a view shows the edit only if something else refreshes it.
+        </li>
+        <li>
+          <strong class="text-slate-900">Derive</strong> with <code class="code-inline">computed()</code>. Its
+          dependencies are the signals it read during its last run, so a branch that wasn't taken isn't tracked.
+        </li>
+      </ul>
+    </div>
+    <div class="min-w-0 space-y-4">
+      <app-code-block caption="product-catalog.ts" [code]="snippets.catalogState" />
+      <app-code-block caption="product-catalog.ts (template)" language="html" [code]="snippets.catalogTemplate" />
+    </div>
+  </div>
+
+  <app-then-now
+    heading="Manual subscriptions → reading signals"
+    [thenCode]="snippets.subscribeThen"
+    [nowCode]="snippets.subscribeNow"
+    thenCaption="cart-summary.component.ts"
+    nowCaption="cart-panel.ts"
+  >
+    <p>
+      In older Angular versions a component copied each stream's values into fields and had to unsubscribe when it was
+      destroyed, or leak. Now the template reads the store's signals directly. Angular records what each template
+      read, re-renders it when those values change, and drops the dependencies when the component is destroyed.
+    </p>
+  </app-then-now>
+
+  <app-callout kind="legacy">
+    <p>
+      Keeping derived values in fields and refreshing them in <code class="code-inline">ngOnChanges</code> or in
+      subscribe callbacks. Every code path that changes the source must remember to refresh the copy. A
+      <code class="code-inline">computed()</code> can't go stale.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<!-- 3. Reactive graph and zoneless change detection -->
+<app-demo-section
+  sectionId="reactive-graph"
+  heading="What re-renders, and why: the reactive graph"
+  summary="Signals, computeds, templates and effects form a dependency graph. Writes push a 'may have changed' notification through it, reads pull fresh values on demand, and that graph, not zone.js, tells Angular which components to re-render."
+>
+  <figure class="panel">
+    <figcaption class="font-semibold text-slate-900">The playground's graph, simplified</figcaption>
+    <ol class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <li class="rounded-lg border border-sky-300 bg-sky-50 p-4">
+        <p class="text-xs font-semibold tracking-wide text-sky-900 uppercase">Producers</p>
+        <p class="mt-1 font-mono text-sm font-semibold text-slate-900">signal()</p>
+        <ul class="mt-2 space-y-1 font-mono text-sm text-slate-800">
+          <li>query, category</li>
+          <li>_lines, _destination</li>
+        </ul>
+      </li>
+      <li class="rounded-lg border border-emerald-300 bg-emerald-50 p-4">
+        <p class="text-xs font-semibold tracking-wide text-emerald-900 uppercase">Derived: producers and consumers</p>
+        <p class="mt-1 font-mono text-sm font-semibold text-slate-900">computed(), linkedSignal()</p>
+        <ul class="mt-2 space-y-1 font-mono text-sm text-slate-800">
+          <li>matching, visibleProducts, categoryOptions</li>
+          <li>itemCount, subtotal, discount, tax, total</li>
+          <li>_shippingChoice</li>
+        </ul>
+      </li>
+      <li class="rounded-lg border border-violet-300 bg-violet-50 p-4">
+        <p class="text-xs font-semibold tracking-wide text-violet-900 uppercase">Consumers</p>
+        <p class="mt-1 font-mono text-sm font-semibold text-slate-900">templates, effect()</p>
+        <ul class="mt-2 space-y-1 text-sm text-slate-800">
+          <li>ProductCatalog, ProductCard and CartPanel templates</li>
+          <li>CartLogger's effect</li>
+        </ul>
+      </li>
+    </ol>
+  </figure>
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div>
+      <h3 class="text-lg font-semibold text-slate-900">What happens when you type "k" in the search box</h3>
+      <ol class="mt-3 list-decimal space-y-2 pl-5 leading-relaxed text-slate-700">
+        <li>
+          <strong class="text-slate-900">Push.</strong> <code class="code-inline">query.set('k')</code> stores the
+          value and marks everything downstream as possibly stale: <code class="code-inline">normalizedQuery</code>,
+          <code class="code-inline">hasFilters</code>, <code class="code-inline">matching</code>,
+          <code class="code-inline">visibleProducts</code>, <code class="code-inline">categoryOptions</code> and the
+          catalog's template. Nothing is recomputed yet.
+        </li>
+        <li>
+          <strong class="text-slate-900">Schedule.</strong> A template was notified, so Angular marks that
+          component's view for refresh and schedules one change detection pass. All the writes made by the same
+          event handler share that pass.
+        </li>
+        <li>
+          <strong class="text-slate-900">Pull.</strong> During the pass the catalog's template reads
+          <code class="code-inline">visibleProducts()</code>, which sees that its inputs changed, recomputes and
+          returns the new list. Other components that read nothing that changed, like the cart panel, are skipped.
+          The exceptions are the catalog's ancestors, SignalsLab and the app shell: the input event marked them for
+          a check, as events always did, so they are re-checked too, even though nothing they read changed.
+        </li>
+        <li>
+          <strong class="text-slate-900">Effects.</strong> Effects whose dependencies changed run in that same
+          pass, before their component is checked. Typing doesn't touch the cart, so CartLogger's effect stays idle.
+        </li>
+      </ol>
+    </div>
+    <app-callout kind="note" heading="Templates are reactive consumers">
+      <p>
+        While Angular renders a component's template, every signal the template calls is recorded as a dependency
+        of that view, exactly as inside <code class="code-inline">computed()</code>. That's why templates call
+        signals: <code class="code-inline">quantity()</code>, not <code class="code-inline">quantity</code>.
+      </p>
+      <p>
+        Combined with OnPush (the default since v22), a signal change re-renders the components that read it and
+        nothing else. No zone.js is needed: this app doesn't even ship it.
+      </p>
+    </app-callout>
+  </div>
+
+  <app-then-now
+    heading="Zone.js dirty checking → signal-driven, zoneless change detection"
+    [thenCode]="snippets.changeDetectionThen"
+    [nowCode]="snippets.changeDetectionNow"
+    thenCaption="polyfills.ts + main.ts"
+    nowCaption="app.config.ts"
+  >
+    <p>
+      Zone.js only knew that some async callback had run, not what changed, so Angular checked everything.
+      Signals tell Angular exactly which views depend on the value that changed.
+    </p>
+  </app-then-now>
+</app-demo-section>
+
+<!-- 4. Lazy and memoised -->
+<app-demo-section
+  sectionId="memo"
+  heading="computed() is lazy and memoised"
+  summary="A computed runs only when something reads it, and only if a signal it read last time has changed. Every other read returns the cached value."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <app-memo-demo />
+    <div class="min-w-0 space-y-4">
+      <div class="leading-relaxed text-slate-700">
+        <h3 class="text-lg font-semibold text-slate-900">Try this order</h3>
+        <ol class="mt-2 list-decimal space-y-1 pl-5">
+          <li>Read it: 3 reads, 1 computation.</li>
+          <li>Read it again: 0 more computations.</li>
+          <li>Change the note, then read: still 0, the note isn't a dependency.</li>
+          <li>Change the quantity: no computation yet. Read: now 1.</li>
+          <li>Set the quantity to the same value, then read: 0.</li>
+        </ol>
+      </div>
+      <app-code-block caption="memo-demo.ts" [code]="snippets.memoComputed" />
+    </div>
+  </div>
+  <app-callout kind="tip" heading="Why derived state belongs in computed()">
+    <p>
+      Read a computed from as many bindings, effects and other computeds as you like: the work happens at most once
+      per change. That's why the catalog's filtering never re-runs when you add something to the cart: it never
+      read a cart signal. Angular DevTools can also display a component's signal graph.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<!-- 5. input(), output() and model() -->
+<app-demo-section
+  sectionId="component-api"
+  heading="input(), output() and model(): component APIs as signals"
+  summary="Inputs are read-only signals, outputs are typed events with no RxJS involved, and model() is a writable input that powers [(two-way)] binding."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="panel">
+      <h3 class="text-lg font-semibold text-slate-900">input() and output(): a spotlight card</h3>
+      <p class="mt-1 text-sm text-slate-700">
+        The same ProductCard as in the catalog, given the bare <code class="code-inline">featured</code> attribute.
+        Adding from here also updates the cart.
+      </p>
+      <div class="mt-4">
+        <app-product-card
+          [product]="spotlight"
+          featured
+          [inCart]="cart.quantities().get(spotlight.id) ?? 0"
+          (addToCart)="onSpotlightAdd($event)"
+        />
+      </div>
+      <p class="mt-4 text-sm font-medium text-slate-800">Last addToCart payload received by this page:</p>
+      <p role="status" class="mt-1 rounded-md bg-slate-100 px-3 py-2 font-mono text-sm break-all text-slate-900">
+        {{ lastPayload() }}
+      </p>
+    </div>
+
+    <div class="panel">
+      <h3 class="text-lg font-semibold text-slate-900">model(): two-way binding</h3>
+      <p class="mt-1 text-sm text-slate-700">
+        The stepper writes its model and <code class="code-inline">[(quantity)]</code> copies the value into this
+        page's <code class="code-inline">tickets</code> signal. The buttons write that signal and the stepper
+        follows.
+      </p>
+      <div class="mt-4">
+        <app-quantity-stepper [(quantity)]="tickets" min="1" max="5" label="Tickets" />
+      </div>
+      <p class="mt-4 text-sm text-slate-800">
+        Parent signal: <span class="font-mono font-semibold text-slate-900">tickets() = {{ tickets() }}</span>
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary" (click)="tickets.set(1)">Parent: tickets.set(1)</button>
+        <button type="button" class="btn btn-secondary" (click)="tickets.set(5)">Parent: tickets.set(5)</button>
+      </div>
+    </div>
+  </div>
+
+  <app-code-block caption="signals-lab.html" language="html" [code]="snippets.componentUsage" />
+
+  <app-then-now
+    heading="Decorator inputs and outputs → input() and output()"
+    [thenCode]="snippets.inputsThen"
+    [nowCode]="snippets.inputsNow"
+    thenCaption="product-card.component.ts"
+    nowCaption="product-card.ts"
+  >
+    <p>
+      Signal inputs are read like any signal (<code class="code-inline">product()</code>), so
+      <code class="code-inline">computed()</code> can derive from them and templates track them.
+      <code class="code-inline">input.required()</code> turns a missing binding into a compile-time error,
+      transforms such as <code class="code-inline">booleanAttribute</code> replace hand-written setters, and
+      <code class="code-inline">output()</code> needs no RxJS: it returns a small typed emitter that Angular cleans
+      up with the component.
+    </p>
+  </app-then-now>
+
+  <app-then-now
+    heading="An input plus a matching Change output → model()"
+    [thenCode]="snippets.modelThen"
+    [nowCode]="snippets.modelNow"
+    thenCaption="quantity-stepper.component.ts"
+    nowCaption="quantity-stepper.ts"
+  >
+    <p>
+      <code class="code-inline">model()</code> is a writable signal exposed as an input/output pair. When the
+      child sets it, Angular emits <code class="code-inline">quantityChange</code> for you, and
+      <code class="code-inline">[(quantity)]</code> accepts a writable signal directly: the parent passes
+      <code class="code-inline">tickets</code>, not <code class="code-inline">tickets()</code>.
+    </p>
+  </app-then-now>
+
+  <app-callout kind="note" heading="Inputs are read-only">
+    <p>
+      A component can't <code class="code-inline">set()</code> its own input signal. To change a value locally,
+      keep a separate <code class="code-inline">signal()</code> (or a <code class="code-inline">linkedSignal()</code>
+      that resets when the input changes). To change it for the parent too, use
+      <code class="code-inline">model()</code>.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<!-- 6. linkedSignal() -->
+<app-demo-section
+  sectionId="linked-signal"
+  heading="linkedSignal(): writable state that resets"
+  summary="State the user can change, but that is re-derived whenever its source changes. In the playground: you pick a shipping method, and changing the destination re-validates that pick."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="space-y-3 leading-relaxed text-slate-700">
+      <p>
+        The shipping method depends on the destination, yet the user must be able to choose one.
+        <code class="code-inline">computed()</code> can't be written to, and a plain
+        <code class="code-inline">signal()</code> would keep a method the new destination doesn't offer.
+        <code class="code-inline">linkedSignal()</code> is both: writable, and re-derived whenever its source
+        changes.
+      </p>
+      <h3 class="text-lg font-semibold text-slate-900">Try it in the cart's Delivery box</h3>
+      <ol class="list-decimal space-y-1 pl-5">
+        <li>Pick <strong class="text-slate-900">Express</strong>.</li>
+        <li>
+          Switch the destination to <strong class="text-slate-900">Europe</strong>: Express is kept, at the Europe
+          price.
+        </li>
+        <li>
+          Switch to <strong class="text-slate-900">Rest of the world</strong>: Express isn't offered there, so the
+          choice resets to Economy.
+        </li>
+      </ol>
+      <p>
+        The note under the options and the activity log say which branch the computation took.
+        <a class="link" routerLink="/signals" fragment="playground">Back to the playground</a>
+      </p>
+    </div>
+    <app-callout kind="tip" heading="Shorthand or source + computation?">
+      <p>
+        <code class="code-inline">linkedSignal(() => options()[0])</code> always resets to the computation's
+        result. The <code class="code-inline">source</code> + <code class="code-inline">computation</code> form also
+        receives <code class="code-inline">previous</code> (the previous source and value), which is how the cart
+        keeps a choice that is still valid. Pass explicit type arguments when you use
+        <code class="code-inline">previous</code>.
+      </p>
+      <p>
+        Rule of thumb: <code class="code-inline">computed()</code> for read-only derived values,
+        <code class="code-inline">linkedSignal()</code> when the user may override a derived value,
+        <code class="code-inline">signal()</code> for independent state.
+      </p>
+    </app-callout>
+  </div>
+
+  <app-then-now
+    heading="ngOnChanges bookkeeping → computed() + linkedSignal()"
+    [thenCode]="snippets.onChangesThen"
+    [nowCode]="snippets.linkedSignalNow"
+    thenCaption="shipping-picker.component.ts"
+    nowCaption="cart-store.ts"
+  >
+    <p>
+      The old version re-derived the options and re-validated the selection by hand, and only when the input
+      reference changed. Now the options are a <code class="code-inline">computed()</code> and the selection is a
+      <code class="code-inline">linkedSignal()</code>: both follow the destination automatically, wherever it is
+      changed from.
+    </p>
+  </app-then-now>
+</app-demo-section>
+
+<!-- 7. effect() -->
+<app-demo-section
+  sectionId="effect"
+  heading="effect(): side effects, not derived state"
+  summary="An effect re-runs when signals it read change. Use it to push state out to things that aren't signals (logging, storage, a canvas or a third-party widget), never to compute state."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="space-y-3 leading-relaxed text-slate-700">
+      <h3 class="text-lg font-semibold text-slate-900">What to look for in the activity log</h3>
+      <ul class="list-disc space-y-2 pl-5">
+        <li>
+          <strong class="text-slate-900">It runs once when created.</strong> CartLogger uses that first run as a
+          baseline and logs nothing, so the prerendered HTML matches the browser's first render.
+        </li>
+        <li>
+          <strong class="text-slate-900">It runs later, once per batch.</strong> Effects run during change
+          detection, after the event handler has finished. A click that writes several signals causes one run,
+          and only if a value the effect read actually changed.
+        </li>
+        <li>
+          <strong class="text-slate-900">onCleanup() runs before the next run and on destroy.</strong> Click a
+          cart line's + button several times quickly: each run cancels the previous run's pending autosave, so a
+          burst of clicks ends with a single "Autosaved".
+        </li>
+        <li>
+          <strong class="text-slate-900">It is destroyed with its component.</strong> Turn the logging effect off
+          in the playground: the <code class="code-inline">&#64;if</code> block removes CartLogger, and its effect
+          stops.
+        </li>
+      </ul>
+    </div>
+    <app-code-block caption="cart-logger.ts" [code]="snippets.effectNow" />
+  </div>
+
+  <app-callout kind="warning" heading="Don't derive state in an effect">
+    <p>
+      Copying values from signal to signal inside an effect gives you a value that is stale until the effect runs,
+      that anyone can overwrite, and that can cost extra change detection passes. If a value can be computed, use
+      <code class="code-inline">computed()</code>; if it can also be overridden, use
+      <code class="code-inline">linkedSignal()</code>.
+    </p>
+    <app-code-block caption="avoid-vs-prefer.ts" [code]="snippets.effectAntiPattern" />
+  </app-callout>
+
+  <app-callout kind="note" heading="Why the cart isn't saved to localStorage">
+    <p>
+      This page is prerendered: its HTML is generated once, at build time, with an empty cart. Hydration expects
+      the browser's first render to match that HTML, so restoring a saved cart during that render would break the
+      match. A real app would restore it after hydration, for example in
+      <code class="code-inline">afterNextRender()</code> (which never runs on the server), and save it from an
+      effect like this one.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<!-- 8. untracked() and equality -->
+<app-demo-section
+  sectionId="untracked-equality"
+  heading="untracked() and custom equality"
+  summary="Two fine-tuning tools: untracked() reads a signal without depending on it, and an equal function decides whether a write counts as a change."
+>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <app-untracked-demo />
+    <app-equality-demo />
+  </div>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <app-code-block caption="untracked-demo.ts" [code]="snippets.untrackedNow" />
+    <app-code-block caption="equality-demo.ts" [code]="snippets.equalityNow" />
+  </div>
+  <app-callout kind="tip" heading="Reach for these last">
+    <p>
+      Most of the time the fix is a better data flow: one source of truth and more computeds.
+      <code class="code-inline">untracked()</code> is most useful inside effects, around code whose own signal reads
+      must not become dependencies. A custom <code class="code-inline">equal</code> pays off for objects that are
+      often re-created with the same content, such as data fetched again from a server.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<!-- 9. Signal stores -->
+<app-demo-section
+  sectionId="signal-store"
+  heading="Signal stores: shared state without BehaviorSubject"
+  summary="A service with private writable signals, read-only public views, computed totals and methods that update immutably. The playground's CartStore is one."
+>
+  <app-then-now
+    heading="BehaviorSubject service + async pipe → signal store"
+    [thenCode]="snippets.storeThen"
+    [nowCode]="snippets.storeNow"
+    thenCaption="cart.service.ts"
+    nowCaption="cart-store.ts"
+  >
+    <p>
+      Same shape (private state, a public read-only view, methods that change it) without subjects,
+      <code class="code-inline">getValue()</code>, async pipes or subscriptions. Each computed runs once per change,
+      however many components read it, whereas every async pipe subscription re-ran its own
+      <code class="code-inline">map()</code>.
+    </p>
+  </app-then-now>
+
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="space-y-3 leading-relaxed text-slate-700">
+      <h3 class="text-lg font-semibold text-slate-900">Where the store lives</h3>
+      <p>
+        A class marked <code class="code-inline">&#64;Service()</code> is a root singleton: created on first use and
+        kept for the whole session. CartStore adds <code class="code-inline">autoProvided: false</code> and is
+        listed in SignalsLab's <code class="code-inline">providers</code> instead, so its lifetime is the page's:
+        everything inside the lab shares one cart, and leaving the page destroys it. Navigate to another lab and
+        back, and the cart is empty again.
+      </p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>Keep writable signals private; expose <code class="code-inline">asReadonly()</code> and computeds.</li>
+        <li>
+          Change state only in methods, with <code class="code-inline">set()</code> or
+          <code class="code-inline">update()</code> and new arrays or objects.
+        </li>
+        <li>Derive totals and flags with <code class="code-inline">computed()</code>, never by hand.</li>
+        <li>Keep side effects (logging, persistence) at the edges: in methods or a dedicated effect.</li>
+      </ul>
+    </div>
+    <app-code-block caption="signals-lab.ts" [code]="snippets.storeScope" />
+  </div>
+</app-demo-section>

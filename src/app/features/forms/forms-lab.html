@@ -1,0 +1,224 @@
+<app-page-header heading="Forms Lab" eyebrow="Lab 3">
+  <p>
+    In older Angular versions you chose between template-driven forms (<code class="code-inline">FormsModule</code> and
+    <code class="code-inline">[(ngModel)]</code>) and untyped reactive forms. Reactive forms have been typed since v14,
+    and <strong>Signal Forms</strong> have been stable since v22: your data lives in a signal, the rules live in a schema, and
+    every piece of form state (valid, touched, pending, submitting…) is a signal you can read anywhere.
+  </p>
+  <p>
+    Both demos talk to the app's in-memory fake API through its HTTP interceptors: a debounced username check
+    (<code class="code-inline">GET /api/usernames/:name</code>) and a registration
+    (<code class="code-inline">POST /api/registrations</code>) that answers 409 when a name is taken.
+  </p>
+</app-page-header>
+
+<nav aria-labelledby="forms-lab-contents" class="mb-12">
+  <p id="forms-lab-contents" class="text-sm font-semibold text-slate-900">On this page</p>
+  <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <li><a class="link" routerLink="/forms" fragment="signal-forms">Signal Forms registration</a></li>
+    <li><a class="link" routerLink="/forms" fragment="reactive-forms">Typed Reactive Forms</a></li>
+    <li><a class="link" routerLink="/forms" fragment="choosing">Which approach to choose</a></li>
+  </ul>
+</nav>
+
+<app-demo-section
+  heading="Signal Forms: a registration form"
+  sectionId="signal-forms"
+  summary="A writable signal holds the data, one schema declares every rule, and [formField] connects each input. Validation, conditional fields, the async username check and the submission all surface as signals."
+>
+  <app-callout kind="tip" heading="Things to try">
+    <ul class="list-disc space-y-1 pl-5">
+      <li>
+        Type a username and watch <code class="code-inline">pending()</code> in the field state table, then try
+        <strong>admin</strong>, which is taken.
+      </li>
+      <li>
+        Choose <strong>Pro</strong> with an age of 16: the 18+ rule only applies to paid plans
+        (<code class="code-inline">applyWhen</code>).
+      </li>
+      <li>Choose <strong>Team</strong>: the team size field appears (<code class="code-inline">hidden</code>).</li>
+      <li>The newsletter checkbox stays disabled, and says why, until the email address is valid.</li>
+      <li>
+        Press <strong>Create account</strong> on the empty form: every error appears, with a summary, and focus moves to
+        the first field to fix.
+      </li>
+      <li>
+        Fill in the example data, change the username to <strong>ada-race</strong> and submit: the server answers 409
+        and the error lands on the username field.
+      </li>
+    </ul>
+  </app-callout>
+
+  <app-signal-registration-form />
+
+  <app-activity-log-panel
+    heading="Activity log: forms and HTTP"
+    [sources]="['forms', 'http']"
+    emptyText="Nothing yet. Type a username or submit one of the forms to see what happens."
+  />
+
+  <app-then-now
+    heading="From template-driven forms to Signal Forms"
+    [thenCode]="snippets.templateDrivenThen"
+    [nowCode]="snippets.signalFormNow"
+    thenCaption="app.module.ts + signup.component.ts"
+    nowCaption="signal-registration-form.ts + .html"
+  >
+    <p>
+      Template-driven forms kept the form state in directives: you reached it through template references such as
+      <code class="code-inline">#username="ngModel"</code>, and the form's value was typed
+      <code class="code-inline">any</code>. Signal Forms also keeps your data in your own model, but the field tree is
+      typed from that model, and every state is a signal: <code class="code-inline">registration.username().touched()</code>.
+    </p>
+    <p>
+      There is no NgModule: the standalone component imports <code class="code-inline">FormRoot</code> and
+      <code class="code-inline">FormField</code> itself.
+    </p>
+  </app-then-now>
+
+  <app-then-now
+    heading="Validators: from directives and functions to schema rules"
+    [thenCode]="snippets.validatorsThen"
+    [nowCode]="snippets.validatorsNow"
+    thenCaption="username-format.directive.ts"
+    nowCaption="registration-schema.ts"
+  >
+    <p>
+      A custom rule used to mean a validator function, plus a directive wrapper for templates, plus an async check
+      built from the <code class="code-inline">Http</code> service and patch operators, plus one conditional per error
+      key in the template for the messages.
+    </p>
+    <p>
+      Now each rule is a single call in the schema and its message travels with the error. Rules are reactive: a
+      <code class="code-inline">when</code> function or a <code class="code-inline">validate()</code> that reads another
+      field with <code class="code-inline">valueOf()</code> re-runs when that field changes.
+    </p>
+  </app-then-now>
+
+  <app-callout kind="note" heading="valid() is not the opposite of invalid()">
+    <p>
+      While an async rule is pending, a field is neither <code class="code-inline">valid()</code> nor
+      <code class="code-inline">invalid()</code>. That is why submitting is allowed while a check is still running: the
+      default <code class="code-inline">ignoreValidators: 'pending'</code> only stops an invalid form (the server checks
+      the name again anyway). With <code class="code-inline">'none'</code>, a pending check counts as a reason not to
+      submit and <code class="code-inline">onInvalid</code> runs instead.
+    </p>
+  </app-callout>
+
+  <app-code-block [code]="snippets.submitAction" caption="signal-registration-form.ts (submission)" />
+
+  <app-callout kind="warning" heading="What [formField] does, and what it leaves to you">
+    <p>
+      It keeps the input and the model in sync, marks the field touched on blur, and sets native properties from the
+      field's state: <code class="code-inline">name</code>, <code class="code-inline">required</code>,
+      <code class="code-inline">disabled</code>, <code class="code-inline">readonly</code>,
+      <code class="code-inline">min</code>/<code class="code-inline">max</code> and
+      <code class="code-inline">minLength</code>/<code class="code-inline">maxLength</code>. The compiler rejects your
+      own bindings to those.
+    </p>
+    <p>
+      It sets no ARIA state, so this demo binds <code class="code-inline">aria-invalid</code> and
+      <code class="code-inline">aria-describedby</code> itself. And <code class="code-inline">hidden()</code> only
+      reports state: the template leaves the team size out with <code class="code-inline">&#64;if</code>.
+    </p>
+  </app-callout>
+
+  <app-callout kind="note" heading="Server errors versus outages">
+    <p>
+      An error returned by the submission action is attached to the field it names and disappears as soon as the user
+      edits that field. A network failure is not the user's fault: returned as an error it would land on the form
+      itself and keep the form invalid until a value changes, so this demo reports it in its status message instead.
+    </p>
+  </app-callout>
+
+  <app-callout kind="note" heading="Two kinds of debounce">
+    <p>
+      The <code class="code-inline">debounce</code> option of <code class="code-inline">validateHttp()</code> only
+      delays the request, which is why the model and the field state table above update on every keystroke. The
+      <code class="code-inline">debounce(p.field, 300)</code> rule is different: it delays writing what the user types
+      into the model.
+    </p>
+  </app-callout>
+
+  <app-callout kind="tip" heading="Migrating a large reactive form">
+    <p>
+      <code class="code-inline">compatForm()</code> from <code class="code-inline">&#64;angular/forms/signals/compat</code>
+      accepts existing <code class="code-inline">FormControl</code> instances inside the model, so a big reactive form
+      can move to Signal Forms one part at a time.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<app-demo-section
+  heading="Typed Reactive Forms"
+  sectionId="reactive-forms"
+  summary="The same ideas with FormGroup, FormControl and FormArray: typed controls created with inject(FormBuilder).nonNullable, validators as plain functions, and Observables bridged to signals with toSignal()."
+>
+  <app-reactive-signup-form />
+
+  <app-then-now
+    heading="From untyped FormBuilder to typed, non-nullable forms"
+    [thenCode]="snippets.untypedReactiveThen"
+    [nowCode]="snippets.typedReactiveNow"
+    thenCaption="signup.component.ts"
+    nowCaption="reactive-signup-form.ts"
+  >
+    <p>
+      Since v14, reactive forms have been typed: each control's type comes from its initial value, so a typo such as
+      <code class="code-inline">signupForm.controls.usernmae</code> or a wrong value type is a compile error. The names
+      you pass to <code class="code-inline">get()</code> and <code class="code-inline">formControlName</code> are still
+      unchecked: <code class="code-inline">get('usernmae')</code> compiles and returns <code class="code-inline">null</code>,
+      and <code class="code-inline">formControlName="usernmae"</code> compiles but throws at run time.
+      <code class="code-inline">nonNullable</code> makes
+      <code class="code-inline">reset()</code> return to the initial value instead of <code class="code-inline">null</code>,
+      which keeps <code class="code-inline">| null</code> out of every type.
+    </p>
+    <p>
+      <code class="code-inline">inject()</code> replaces constructor injection, and
+      <code class="code-inline">toSignal()</code> replaces hand-written subscriptions: it unsubscribes when the component
+      is destroyed, and its signal can feed <code class="code-inline">computed()</code>.
+    </p>
+  </app-then-now>
+
+  <app-code-block [code]="snippets.reactiveValidators" caption="reactive-validators.ts + the 409 handling" />
+
+  <app-callout kind="legacy" heading="Older Angular habit: subscribe in ngOnInit, unsubscribe in ngOnDestroy">
+    <p>
+      Every <code class="code-inline">valueChanges.subscribe()</code> came with a Subscription field and an
+      <code class="code-inline">unsubscribe()</code> in <code class="code-inline">ngOnDestroy</code>. Forgetting that
+      second half leaked the subscription whenever its source outlived the component (a shared service, router events,
+      a timer). Today, turn the stream into state with <code class="code-inline">toSignal()</code>, or use
+      <code class="code-inline">takeUntilDestroyed()</code> when you really need a side effect.
+    </p>
+  </app-callout>
+
+  <app-callout kind="note" heading="Reactive Forms in a zoneless app">
+    <p>
+      Control properties such as <code class="code-inline">errors</code> and <code class="code-inline">touched</code>
+      are not signals, so a <code class="code-inline">computed()</code> that reads them never updates. Templates still
+      stay current: the form directives mark the view for check on input and blur, and the
+      <code class="code-inline">ng-valid</code>/<code class="code-inline">ng-touched</code> classes they bind read
+      internal status signals, so async results and <code class="code-inline">setErrors()</code> re-render it too. For
+      signal code, bridge <code class="code-inline">valueChanges</code>, <code class="code-inline">statusChanges</code>
+      or <code class="code-inline">form.events</code> with <code class="code-inline">toSignal()</code>, as the state
+      panel above does.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<app-demo-section
+  heading="Which approach to choose"
+  sectionId="choosing"
+  summary="All three approaches are supported in Angular 22. They differ in who owns the data, how rules are declared and how you read the state."
+>
+  <app-forms-comparison-table />
+
+  <app-callout kind="tip" heading="The default for new forms in Angular 22">
+    <p>
+      Start new forms with Signal Forms: they have been stable since v22.0, they are typed from your model, and validation, async
+      checks and submission state are all signals. Keep Reactive Forms where they already work (and use
+      <code class="code-inline">compatForm()</code> if you migrate); template-driven forms remain fine for very small
+      forms.
+    </p>
+  </app-callout>
+</app-demo-section>

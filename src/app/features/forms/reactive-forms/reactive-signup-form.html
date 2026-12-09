@@ -1,0 +1,238 @@
+<div class="space-y-6">
+  <div class="panel">
+    <h3 class="text-lg font-semibold text-slate-900">Sign up (typed Reactive Forms)</h3>
+    <p class="mt-1 text-sm text-slate-700">
+      The same fake API and similar rules, built with <code class="code-inline">FormGroup</code>,
+      <code class="code-inline">FormControl</code> and <code class="code-inline">FormArray</code>. Its requests also
+      appear in the activity log of the Signal Forms section.
+    </p>
+
+    <!-- [formGroup] binds the FormGroup; ReactiveFormsModule adds novalidate and turns submit into (ngSubmit). -->
+    <form #formElement [formGroup]="signupForm" (ngSubmit)="submit()" class="mt-6 space-y-6">
+      @let summary = summaryItems();
+      @if (summary.length > 0) {
+        <app-error-summary [items]="summary" />
+      }
+
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label class="field-label" [for]="id('username')">
+            Username
+            @if (isRequired(controls.username)) {
+              <span class="font-normal text-slate-600" aria-hidden="true">(required)</span>
+            }
+          </label>
+          <p class="field-hint" [id]="id('username-hint')">3 or more lowercase letters, digits or dashes.</p>
+          <!-- aria-required instead of the required attribute, which would add a second required validator. -->
+          <input
+            class="field-input mt-1.5 aria-invalid:border-rose-700"
+            formControlName="username"
+            autocomplete="username"
+            [id]="id('username')"
+            [attr.aria-required]="isRequired(controls.username) || null"
+            [attr.aria-invalid]="usernameAriaInvalid()"
+            [attr.aria-describedby]="describedBy('username-hint', 'username-status', 'username-errors')"
+          />
+          @let line = usernameLine();
+          <p
+            role="status"
+            class="mt-1 flex min-h-5 items-center gap-1.5 text-sm"
+            [class]="lineClasses[line.tone]"
+            [id]="id('username-status')"
+          >
+            @switch (line.tone) {
+              @case ('busy') {
+                <span
+                  aria-hidden="true"
+                  class="inline-block size-3.5 animate-spin rounded-full border-2 border-slate-600 border-t-transparent"
+                ></span>
+              }
+              @case ('success') {
+                <span aria-hidden="true">✓</span>
+              }
+              @case ('error') {
+                <span aria-hidden="true">✗</span>
+              }
+            }
+            {{ line.text }}
+          </p>
+          <app-error-list [messages]="usernameErrors()" [errorId]="id('username-errors')" />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="field-label" [for]="id('email')">
+            Email
+            @if (isRequired(controls.email)) {
+              <span class="font-normal text-slate-600" aria-hidden="true">(required)</span>
+            }
+          </label>
+          <input
+            class="field-input mt-1.5 aria-invalid:border-rose-700"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            [id]="id('email')"
+            [attr.aria-required]="isRequired(controls.email) || null"
+            [attr.aria-invalid]="ariaInvalid(controls.email)"
+            [attr.aria-describedby]="describedBy('email-errors')"
+          />
+          <app-error-list [messages]="visibleErrors(controls.email, emailMessages)" [errorId]="id('email-errors')" />
+        </div>
+
+        <!-- formGroupName scopes the formControlName lookups below to the nested `passwords` group. -->
+        <div formGroupName="passwords" class="grid grid-cols-1 gap-x-6 gap-y-5 sm:col-span-2 sm:grid-cols-2">
+          <div>
+            <label class="field-label" [for]="id('password')">
+              Password
+              @if (isRequired(controls.passwords.controls.password)) {
+                <span class="font-normal text-slate-600" aria-hidden="true">(required)</span>
+              }
+            </label>
+            <input
+              class="field-input mt-1.5 aria-invalid:border-rose-700"
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              [id]="id('password')"
+              [attr.aria-required]="isRequired(controls.passwords.controls.password) || null"
+              [attr.aria-invalid]="ariaInvalid(controls.passwords.controls.password)"
+              [attr.aria-describedby]="describedBy('password-hint', 'password-errors')"
+            />
+            <p class="field-hint" [id]="id('password-hint')">At least 8 characters.</p>
+            <app-error-list
+              [messages]="visibleErrors(controls.passwords.controls.password, passwordMessages)"
+              [errorId]="id('password-errors')"
+            />
+          </div>
+          <div>
+            <label class="field-label" [for]="id('confirm')">
+              Confirm password
+              @if (isRequired(controls.passwords.controls.confirm)) {
+                <span class="font-normal text-slate-600" aria-hidden="true">(required)</span>
+              }
+            </label>
+            <input
+              class="field-input mt-1.5 aria-invalid:border-rose-700"
+              type="password"
+              formControlName="confirm"
+              autocomplete="new-password"
+              [id]="id('confirm')"
+              [attr.aria-required]="isRequired(controls.passwords.controls.confirm) || null"
+              [attr.aria-invalid]="confirmAriaInvalid()"
+              [attr.aria-describedby]="describedBy('confirm-hint', 'confirm-errors')"
+            />
+            <p class="field-hint" [id]="id('confirm-hint')">Checked by a validator on the group.</p>
+            <app-error-list [messages]="confirmErrors()" [errorId]="id('confirm-errors')" />
+          </div>
+        </div>
+      </div>
+
+      <fieldset formArrayName="skills" [attr.aria-describedby]="id('skills-hint')">
+        <legend class="field-label">Skills <span class="font-normal text-slate-600">(optional)</span></legend>
+        <p class="field-hint" [id]="id('skills-hint')">
+          A FormArray: “Add” pushes a new FormControl, “Remove” calls removeAt(). Up to {{ maxSkills }}.
+        </p>
+        @if (controls.skills.length > 0) {
+          <ul class="mt-3 space-y-3">
+            @for (skill of controls.skills.controls; track skill; let i = $index) {
+              <li>
+                <label class="field-label" [for]="id('skill-' + i)">Skill {{ i + 1 }}</label>
+                <div class="mt-1.5 flex gap-2">
+                  <input
+                    class="field-input aria-invalid:border-rose-700"
+                    autocomplete="off"
+                    [formControlName]="i"
+                    [id]="id('skill-' + i)"
+                    [attr.aria-required]="isRequired(skill) || null"
+                    [attr.aria-invalid]="ariaInvalid(skill)"
+                    [attr.aria-describedby]="describedBy('skill-' + i + '-errors')"
+                  />
+                  <button type="button" class="btn btn-secondary shrink-0" (click)="removeSkill(i)">
+                    Remove<span class="sr-only"> skill {{ i + 1 }}</span>
+                  </button>
+                </div>
+                <app-error-list
+                  [messages]="visibleErrors(skill, skillMessages)"
+                  [errorId]="id('skill-' + i + '-errors')"
+                />
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="mt-2 text-sm text-slate-700">No skills added yet.</p>
+        }
+        <button
+          #addSkillButton
+          type="button"
+          class="btn btn-secondary mt-3"
+          [disabled]="controls.skills.length >= maxSkills"
+          (click)="addSkill()"
+        >
+          <span aria-hidden="true">+</span> Add a skill
+        </button>
+      </fieldset>
+
+      <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+        <button type="submit" class="btn btn-primary" [attr.aria-disabled]="isSubmitting() ? 'true' : null">
+          @if (isSubmitting()) {
+            <span
+              aria-hidden="true"
+              class="inline-block size-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"
+            ></span>
+            Creating account…
+          } @else {
+            Create account
+          }
+        </button>
+        <!--
+          type="button" so the click runs our reset(). A native type="reset" would only reach
+          signupForm.reset() (FormGroupDirective listens for the form's reset event): the FormArray
+          rows would stay and nothing would be announced.
+        -->
+        <button
+          type="button"
+          class="btn btn-secondary aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          [attr.aria-disabled]="isSubmitting() ? 'true' : null"
+          (click)="reset()"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div role="status">
+        @let feedback = submitStatus();
+        @if (feedback.text) {
+          <p class="rounded-lg border px-3 py-2 text-sm" [class]="boxClasses[feedback.tone]">{{ feedback.text }}</p>
+        }
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h3 class="text-lg font-semibold text-slate-900">Form state, bridged to signals</h3>
+    <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dt class="font-mono text-slate-700">status()</dt>
+      <dd class="font-mono font-semibold text-slate-900">{{ status() }}</dd>
+      <dt class="font-mono text-slate-700">usernameStatus()</dt>
+      <dd class="font-mono font-semibold text-slate-900">{{ usernameStatus() }}</dd>
+    </dl>
+    <p [id]="id('value-caption')" class="mt-4 text-sm text-slate-700">
+      <code class="code-inline">value()</code>, from <code class="code-inline">valueChanges</code> and
+      <code class="code-inline">getRawValue()</code> (passwords masked):
+    </p>
+    <pre
+      role="region"
+      [attr.aria-labelledby]="id('value-caption')"
+      tabindex="0"
+      class="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100"
+    ><code>{{ valueJson() }}</code></pre>
+    <h4 class="mt-4 text-sm font-semibold text-slate-900">Latest <code class="code-inline">form.events</code> (newest first)</h4>
+    <ol class="mt-2 space-y-1 font-mono text-xs text-slate-800">
+      @for (row of recentEvents(); track row.id) {
+        <li>{{ row.text }}</li>
+      } @empty {
+        <li class="text-slate-600">No events yet. Type in the form above.</li>
+      }
+    </ol>
+  </div>
+</div>
