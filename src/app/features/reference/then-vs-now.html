@@ -1,0 +1,155 @@
+<app-page-header heading="Then → Now Cheat Sheet" eyebrow="Reference">
+  <p>
+    A lookup table for developers coming back from an older Angular version: find the pattern you
+    remember, see what replaced it in Angular 22, and why it changed.
+  </p>
+  <p>
+    Most rows link to the lab page where the modern version runs, and the
+    <a class="link" routerLink="/testing">testing guide</a> covers the test side.
+  </p>
+</app-page-header>
+
+<app-demo-section heading="Search the cheat sheet" sectionId="cheat-sheet" [summary]="cheatSheetSummary">
+  <app-cheat-sheet />
+
+  <app-callout kind="note" heading="How to read the table">
+    <p>
+      “Deprecated” means the API still works, but its documentation names a replacement and it may be
+      removed in a future major version. “Stable since” gives the version in which an API left developer
+      preview, which can be later than the version that introduced it.
+    </p>
+  </app-callout>
+</app-demo-section>
+
+<app-demo-section
+  heading="The six changes you will meet first"
+  sectionId="key-changes"
+  summary="The same features written both ways. The “now” samples are taken from this app’s own code where possible."
+>
+  <app-then-now
+    heading="1. Bootstrapping: no root NgModule, no zone.js"
+    [thenCode]="snippets.bootstrapThen"
+    [nowCode]="snippets.bootstrapNow"
+    thenCaption="polyfills.ts, main.ts, app.module.ts"
+    nowCaption="main.ts, app.config.ts"
+  >
+    <p>
+      There is no root NgModule. Each component imports what its own template uses, and app-wide
+      features such as the router, the HTTP client and hydration are provider functions listed in
+      <code class="code-inline">app.config.ts</code>.
+    </p>
+    <p>
+      zone.js is gone as well. Angular schedules rendering when a signal read by a template changes,
+      when a template event handler runs, or when code such as the async pipe calls
+      <code class="code-inline">markForCheck()</code>. This app does not even install zone.js; the
+      <a class="link" routerLink="/">overview</a> explains how the pieces fit together.
+    </p>
+  </app-then-now>
+
+  <app-then-now
+    heading="2. Components: signal inputs, output() and computed()"
+    [thenCode]="snippets.componentThen"
+    [nowCode]="snippets.componentNow"
+    thenCaption="feature-card.component.ts"
+    nowCaption="feature-card.ts"
+  >
+    <p>
+      Inputs are signals, so a value derived from them is a <code class="code-inline">computed()</code>
+      instead of a field you refresh in <code class="code-inline">ngOnChanges</code>.
+      <code class="code-inline">output()</code> emits values just like the old decorated outputs, but
+      it is not an RxJS Subject. Parent templates bind exactly as before:
+      <code class="code-inline">[feature]="f" (selected)="open($event)"</code>.
+    </p>
+    <p>Try them in the <a class="link" routerLink="/signals">Signals lab</a>.</p>
+  </app-then-now>
+
+  <app-then-now
+    heading="3. Templates: built-in control flow"
+    [thenCode]="snippets.controlFlowThen"
+    [nowCode]="snippets.controlFlowNow"
+    thenCaption="feature-list.component.html"
+    nowCaption="feature-list.html"
+    language="html"
+  >
+    <p>
+      <code class="code-inline">&#64;if</code>, <code class="code-inline">&#64;for</code> and
+      <code class="code-inline">&#64;switch</code> are part of the template syntax, so there is nothing
+      to import. <code class="code-inline">track</code> is required, which replaces the trackBy
+      function that was so easy to forget, and <code class="code-inline">&#64;empty</code> replaces
+      the extra NgIf for empty lists.
+    </p>
+    <p>More in the <a class="link" routerLink="/control-flow">Control flow lab</a>.</p>
+  </app-then-now>
+
+  <app-then-now
+    heading="4. Dependency injection: inject() and @Service()"
+    [thenCode]="snippets.diThen"
+    [nowCode]="snippets.diNow"
+    thenCaption="feature.service.ts, app.module.ts"
+    nowCaption="feature-service.ts"
+  >
+    <p>
+      <code class="code-inline">inject()</code> replaces constructor parameters and works in any
+      injection context: field initializers, factories, guards and interceptors.
+      <code class="code-inline">&#64;Service()</code> declares an app-wide singleton with nothing to
+      register; a service scoped to one component uses
+      <code class="code-inline">&#64;Service(&#123; autoProvided: false &#125;)</code> plus that
+      component's <code class="code-inline">providers</code> array.
+    </p>
+    <p>More in the <a class="link" routerLink="/di">DI &amp; styling lab</a>.</p>
+  </app-then-now>
+
+  <app-then-now
+    heading="5. Routing: functions, real imports, inputs"
+    [thenCode]="snippets.routingThen"
+    [nowCode]="snippets.routingNow"
+    thenCaption="app-routing.module.ts, auth.guard.ts"
+    nowCaption="app.routes.ts, signed-in-guard.ts"
+  >
+    <p>
+      Guards and resolvers are plain functions that call <code class="code-inline">inject()</code>.
+      Lazy routes use a real <code class="code-inline">import()</code>, so the compiler checks the path.
+      <code class="code-inline">canMatch</code> replaces the deprecated CanLoad, and with
+      <code class="code-inline">withComponentInputBinding()</code> route parameters arrive as inputs
+      instead of <code class="code-inline">paramMap</code> subscriptions.
+    </p>
+    <p>See them run in the <a class="link" routerLink="/routing">Routing &amp; HTTP lab</a>.</p>
+  </app-then-now>
+
+  <app-then-now
+    heading="6. Loading data: httpResource() instead of subscribe-and-flags"
+    [thenCode]="snippets.dataLoadingThen"
+    [nowCode]="snippets.dataLoadingNow"
+    thenCaption="feature-card.component.ts"
+    nowCaption="examples/feature-card.ts"
+  >
+    <p>
+      <code class="code-inline">httpResource()</code> sends the request straight away and again
+      whenever a signal it reads changes (here, the <code class="code-inline">featureId</code> input),
+      cancelling a request that is still pending. Value, status and error are signals, and there is no
+      subscription to clean up. It still goes through HttpClient, so interceptors apply.
+    </p>
+    <p>
+      This component is tested in <code class="code-inline">feature-card.spec.ts</code>; the
+      <a class="link" routerLink="/testing">testing guide</a> walks through that spec, and the
+      <a class="link" routerLink="/rxjs">RxJS lab</a> shows the resource states live.
+    </p>
+  </app-then-now>
+</app-demo-section>
+
+<app-demo-section
+  heading="Let the CLI do the mechanical work"
+  sectionId="migrations"
+  summary="Angular ships migrations for the most mechanical changes: standalone components, control flow, inject(), signal inputs, outputs and queries, lazy routes, and the old class and style directives. ng update also runs version-specific migrations as it moves you to each new major version."
+>
+  <app-code-block [code]="snippets.migrationCommands" caption="Terminal" language="bash" />
+
+  <app-callout kind="warning" heading="Coming from an older Angular version? There is no single jump">
+    <p>
+      <code class="code-inline">ng update</code> moves one major version per run. For projects older
+      than version 6 the CLI itself sends you to the step-by-step guide at
+      <a class="link" href="https://update.angular.dev/">update.angular.dev</a>, which lists the manual
+      changes for each version.
+    </p>
+  </app-callout>
+</app-demo-section>

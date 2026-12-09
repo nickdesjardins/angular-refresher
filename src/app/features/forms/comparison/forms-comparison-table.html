@@ -1,0 +1,132 @@
+<div
+  class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+  tabindex="0"
+  role="region"
+  [attr.aria-labelledby]="captionId"
+>
+  <table class="w-full min-w-3xl border-collapse text-left text-sm">
+    <caption [id]="captionId" class="px-4 pt-4 pb-2 text-left font-semibold text-slate-900">
+      Template-driven vs Reactive vs Signal Forms (Angular 22)
+    </caption>
+    <thead class="bg-slate-50 text-slate-900">
+      <tr>
+        <th scope="col" class="w-40 px-4 py-2 font-semibold">Aspect</th>
+        <th scope="col" class="px-4 py-2 font-semibold">Template-driven</th>
+        <th scope="col" class="px-4 py-2 font-semibold">Reactive (typed)</th>
+        <th scope="col" class="px-4 py-2 font-semibold">Signal Forms</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100 align-top text-slate-800">
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Who owns the data</th>
+        <td class="px-4 py-3">
+          Your component properties, synced by <code class="code-inline">[(ngModel)]</code>; the directives create the
+          controls behind the scenes.
+        </td>
+        <td class="px-4 py-3">
+          The <code class="code-inline">FormGroup</code> / <code class="code-inline">FormControl</code> objects you create
+          in the class. Your own model is a copy you read from <code class="code-inline">value</code>.
+        </td>
+        <td class="px-4 py-3">
+          Your writable signal. <code class="code-inline">form(model)</code> wraps it without copying: inputs write
+          straight into it.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Typing</th>
+        <td class="px-4 py-3">Minimal: your properties are typed, the form structure is not.</td>
+        <td class="px-4 py-3">
+          Typed since v14 (<code class="code-inline">FormControl&lt;string&gt;</code>);
+          <code class="code-inline">nonNullable</code> removes the <code class="code-inline">| null</code>.
+        </td>
+        <td class="px-4 py-3">
+          Inferred from the model: <code class="code-inline">f.email</code> exists only if the model has
+          <code class="code-inline">email</code>.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Validation style</th>
+        <td class="px-4 py-3">
+          Attributes and directives in the template (<code class="code-inline">required</code>,
+          <code class="code-inline">minlength</code>, custom validator directives).
+        </td>
+        <td class="px-4 py-3">
+          Validator functions passed to each control; messages usually live in the template.
+        </td>
+        <td class="px-4 py-3">
+          One schema function: <code class="code-inline">required(p.email, &#123; message &#125;)</code>,
+          <code class="code-inline">validate()</code>... Messages travel with the errors.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Async validation</th>
+        <td class="px-4 py-3">Async validator directives (<code class="code-inline">NG_ASYNC_VALIDATORS</code>).</td>
+        <td class="px-4 py-3">
+          <code class="code-inline">AsyncValidatorFn</code> returning an Observable or Promise; you write the debounce.
+        </td>
+        <td class="px-4 py-3">
+          <code class="code-inline">validateHttp()</code> / <code class="code-inline">validateAsync()</code> with a
+          <code class="code-inline">debounce</code> option; <code class="code-inline">pending()</code> while it runs.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Cross-field and conditional rules</th>
+        <td class="px-4 py-3">A validator directive on a group, plus template logic.</td>
+        <td class="px-4 py-3">
+          Validators on the parent group; enable, disable or swap validators imperatively when something changes.
+        </td>
+        <td class="px-4 py-3">
+          Declarative and reactive: <code class="code-inline">valueOf(otherField)</code>,
+          <code class="code-inline">applyWhen</code>, <code class="code-inline">hidden</code>,
+          <code class="code-inline">disabled(&#123; when &#125;)</code>.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Reading state</th>
+        <td class="px-4 py-3">
+          Template references (<code class="code-inline">#email="ngModel"</code>) or a queried
+          <code class="code-inline">NgForm</code>.
+        </td>
+        <td class="px-4 py-3">
+          Properties and Observables (<code class="code-inline">valueChanges</code>,
+          <code class="code-inline">statusChanges</code>, <code class="code-inline">events</code>); use
+          <code class="code-inline">toSignal()</code> to feed signal code.
+        </td>
+        <td class="px-4 py-3">
+          Every piece of state is a signal: <code class="code-inline">f.email().valid()</code>,
+          <code class="code-inline">errors()</code>, <code class="code-inline">pending()</code>,
+          <code class="code-inline">submitting()</code>.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Submission</th>
+        <td class="px-4 py-3"><code class="code-inline">(ngSubmit)</code> and your own code.</td>
+        <td class="px-4 py-3">
+          <code class="code-inline">(ngSubmit)</code> and your own code: <code class="code-inline">markAllAsTouched()</code>,
+          a submitting flag, <code class="code-inline">setErrors()</code> for server errors.
+        </td>
+        <td class="px-4 py-3">
+          <code class="code-inline">submit()</code> or <code class="code-inline">[formRoot]</code>: marks fields touched,
+          runs your action unless the form is invalid, routes the errors it returns to fields.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">Status in v22</th>
+        <td class="px-4 py-3">Stable.</td>
+        <td class="px-4 py-3">Stable.</td>
+        <td class="px-4 py-3">Stable since v22.0 (experimental in v21).</td>
+      </tr>
+      <tr>
+        <th scope="row" class="px-4 py-3 font-semibold text-slate-900">When to choose</th>
+        <td class="px-4 py-3">Small, simple forms, or an existing template-driven codebase.</td>
+        <td class="px-4 py-3">
+          Existing reactive codebases, forms whose structure is built at runtime, or flows that are already RxJS
+          pipelines.
+        </td>
+        <td class="px-4 py-3 font-medium text-slate-900">
+          New forms in Angular 22, especially ones with conditional rules, async checks and server errors.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

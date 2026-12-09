@@ -1,0 +1,95 @@
+# Tests and builds the app, then publishes it to GitHub Pages on every push to the default branch.
+# Pull requests run the same tests and build, but nothing is published.
+#
+# One-time setup in the GitHub repository: Settings → Pages → Build and deployment →
+# Source: "GitHub Actions". The workflow's token cannot turn that setting on by itself.
+#
+# GitHub Pages only serves static files, so only the browser half of the build is published:
+# - Prerendered pages (overview, Signals, Control flow, Forms, DI, cheat sheet, testing guide) are
+#   plain HTML files that hydrate in the browser.
+# - The Routing & HTTP lab and the RxJS lab are client-rendered (see app.routes.server.ts). Their
+#   URLs get a copy of the client shell (index.csr.html), so they load with HTTP 200.
+# - 404.html is the client shell too: any other URL boots the app and its router shows the
+#   NotFound page, with HTTP 404 from GitHub.
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run the unit tests
+        run: npm test -- --watch=false
+
+      - name: Read the Pages settings
+        id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      # base_path is "/<repo>" for a project site and "" for a user site or a custom domain.
+      # On pull requests the step above is skipped, so the build uses "/".
+      - name: Build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: npx ng build --base-href "$BASE_PATH/"
+
+      # Keep this list in sync with the client-rendered routes. A route missing from it still works
+      # through 404.html, only with an HTTP 404 status.
+      - name: Add the client-side fallback pages
+        working-directory: dist/angular-refresher/browser
+        run: |
+          cp index.csr.html 404.html
+          for route in routing routing/features routing/admin routing/login routing/editor rxjs; do
+            if [ ! -e "$route/index.html" ]; then
+              mkdir -p "$route"
+              cp index.csr.html "$route/index.html"
+            fi
+          done
+
+      # The build writes the license notices of the bundled libraries next to browser/, which is
+      # the only folder published.
+      - name: Publish the third-party license notices
+        run: cp dist/angular-refresher/3rdpartylicenses.txt dist/angular-refresher/browser/
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/angular-refresher/browser
+
+  deploy:
+    # Only the default branch deploys (the github-pages environment rejects other branches anyway).
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deployment at a time; a newer push waits instead of cancelling one in progress.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

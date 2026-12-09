@@ -1,0 +1,52 @@
+<app-page-header heading="Big-picture overview" eyebrow="Start here">
+  <p>
+    You last wrote Angular when NgModules, zone.js and structural directives ruled. The big ideas survived
+    (components, templates, dependency injection, a router) but almost every way of expressing them changed.
+  </p>
+  <p>
+    This page is the map. It follows one Angular 22 app, this one, from <code class="code-inline">ng build</code>
+    to a re-rendered view, using its real source files, and points to the lab that goes deeper on each part.
+  </p>
+</app-page-header>
+
+<!-- A second <nav> on the page, so it needs its own accessible name. -->
+<nav [attr.aria-labelledby]="tocLabelId" class="panel mb-12">
+  <p [id]="tocLabelId" class="text-sm font-semibold tracking-wide text-violet-700 uppercase">On this page</p>
+  <ol class="mt-3 grid grid-cols-1 list-decimal gap-x-10 gap-y-1.5 pl-5 sm:grid-cols-2">
+    @for (entry of toc; track entry.id) {
+      <li>
+        <a class="link" routerLink="/" [fragment]="entry.id">{{ entry.title }}</a>
+      </li>
+    }
+  </ol>
+</nav>
+
+<app-demo-section
+  [heading]="sections.architecture.title"
+  [summary]="sections.architecture.summary"
+  [sectionId]="sections.architecture.id"
+>
+  <p class="max-w-3xl leading-relaxed text-slate-700">
+    In one paragraph: the <strong class="text-slate-900">CLI</strong> compiles the app;
+    <code class="code-inline">main.ts</code> <strong class="text-slate-900">bootstraps</strong> the root component
+    with a list of providers; those providers configure the <strong class="text-slate-900">injectors</strong> that
+    hand out services; the <strong class="text-slate-900">router</strong> lazy-loads a component per URL;
+    components keep their state in <strong class="text-slate-900">signals</strong>; and because signals know who
+    reads them, <strong class="text-slate-900">change detection</strong> refreshes only the views that changed.
+    Most pages, this one included, are rendered first on the server
+    (<strong class="text-slate-900">prerendering</strong>), and the browser then reuses that HTML instead of
+    re-creating it (<strong class="text-slate-900">hydration</strong>).
+    <strong class="text-slate-900">Tests</strong> exercise every piece with Vitest and TestBed.
+  </p>
+  <app-architecture-map />
+</app-demo-section>
+
+<app-bootstrapping-section />
+<app-injection-section />
+<app-reactivity-section />
+<app-routing-section />
+<app-tooling-section />
+
+<app-demo-section [heading]="sections.tour.title" [summary]="sections.tour.summary" [sectionId]="sections.tour.id">
+  <app-lab-tour />
+</app-demo-section>
